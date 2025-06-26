@@ -44,7 +44,7 @@ RGB-Thermal-Image-Overlay-Algorithm/
 > **Important:** Before running the project, you must clone the SuperGluePretrainedNetwork repository inside your project folder. This folder is ignored by git and will not be pushed to GitHub.
 
 ```bash
-git clone https://github.com/yourusername/RGB-Thermal-Image-Overlay-Algorithm.git
+git clone https://github.com/Faiz-3112/RGB-Thermal-Image-Overlay-Algorithm.git
 cd RGB-Thermal-Image-Overlay-Algorithm
 git clone https://github.com/magicleap/SuperGluePretrainedNetwork.git
 ```
