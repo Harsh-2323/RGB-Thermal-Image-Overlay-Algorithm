@@ -19,7 +19,7 @@ RGB-Thermal-Image-Overlay-Algorithm/
 ├── SuperGluePretrainedNetwork/  # SuperGlue repo (see setup below)
 │
 ├── RGB-Thermal Overlay Algorithm.py           # Main script (automatic alignment)
-├── RGB-Thermal Overlay Algorithm.py_Manual.py # Manual point selection script
+├── RGB-Thermal Overlay Algorithm__Manual.py # Manual point selection script
 ├── requirements.txt
 ├── README.md
 └── .gitignore
@@ -96,9 +96,51 @@ python "RGB-Thermal Overlay Algorithm.py"
 If automatic alignment fails for a pair, use the manual script:
 
 ```bash
-python "RGB-Thermal Overlay Algorithm.py_Manual.py"
+python "RGB-Thermal Overlay Algorithm__Manual.py"
 ```
-- Follow the on-screen instructions to select corresponding points.
+
+#### 🖱️ Manual Point Selection Instructions
+
+Suppose you have a tower image in the `input-images/` folder. To use manual alignment:
+
+1. When you run the script, the thermal image will open first.
+2. Use your mouse to click on the 4 corners (or desired points) of the tower in the thermal image. Each click will mark a point.
+3. After selecting 4 points, press the **S key** to proceed.
+4. The RGB image will now open. In the same order, click on the corresponding 4 corners (or matching points) of the tower in the RGB image.
+5. After selecting 4 points, press the **Q key** to confirm your selection.
+6. The overlay result will be displayed. If everything looks correct, press the **Q key** again to finish.
+7. The script will exit and the aligned image will be saved in the output folder.
+
+> Note: If you select a wrong point, follow the on-screen instructions or simply rerun the script.
+
+---
+
+## ⚡️ How the Workflow Works (Updated)
+
+1. **Automatic Batch Processing:**
+   - Place all your image pairs in the `input-images/` folder, following the naming convention: `XXXX_T.JPG` (thermal) and `XXXX_Z.JPG` (RGB).
+   - Run the main script:
+     ```bash
+     python "RGB-Thermal Overlay Algorithm.py"
+     ```
+   - The script will automatically process all valid pairs:
+     - If enough feature matches are found, the script saves the aligned thermal image (`XXXX_AT.JPG`), the RGB image (`XXXX_Z.JPG`), and a blended overlay in the `output` folder.
+     - If a pair cannot be aligned automatically (not enough matches), it is skipped for now and added to a list of failed pairs.
+
+2. **Manual Alignment for Failed Pairs:**
+   - After all automatic processing, the script will display a list of pairs that could not be aligned.
+   - You will be prompted: `Do you want to manually align these pairs? (y/n):`
+   - If you choose `y`, the script will launch the manual alignment tool (`RGB-Thermal Overlay Algorithm__Manual.py`) for each failed pair, one by one.
+   - You can then manually select corresponding points for each image pair, and the outputs will be saved in the same `output` folder with the same naming convention.
+   - If you choose `n`, the script will skip manual alignment and finish.
+
+3. **Manual Point Selection (when prompted):**
+   - The manual tool will show the thermal and RGB images side by side.
+   - Click 4 (or more) corresponding points on each image as instructed.
+   - Press `S` to switch between images, and `Q` to confirm and finish.
+   - The aligned images and overlay will be saved in the output folder.
+
+> This workflow ensures you get the best possible alignment for all your image pairs, with minimal manual effort. Only pairs that cannot be aligned automatically will require your input.
 
 ---
 

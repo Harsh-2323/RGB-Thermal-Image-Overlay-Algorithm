@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 import os 
+import sys
 
 thermal_points = []
 rgb_points = []
@@ -120,11 +121,27 @@ def get_manual_points(thermal_path, rgb_path):
     
     return np.float32(thermal_points_orig_res), np.float32(rgb_points_orig_res), img_thermal_orig, img_rgb_orig
 
-thermal_image_path = "input-images/DJI_20250530123037_0003_T.JPG" 
-rgb_image_path = "input-images/DJI_20250530123037_0003_Z.jpg"     
-
-output_rgb_filename = "output/final_output_rgb_manual_aligned.jpg" 
-output_thermal_filename = "output/final_output_thermal_manual_aligned.jpg" 
+# Parse command-line arguments if provided
+if len(sys.argv) >= 4:
+    thermal_image_path = sys.argv[1]
+    rgb_image_path = sys.argv[2]
+    output_dir = sys.argv[3]
+    # Generate output filenames based on input
+    import os
+    thermal_filename = os.path.basename(thermal_image_path)
+    rgb_filename = os.path.basename(rgb_image_path)
+    def get_aligned_thermal_name(thermal_filename):
+        if thermal_filename.endswith('_T.JPG'):
+            return thermal_filename.replace('_T.JPG', '_AT.JPG')
+        return 'aligned_' + thermal_filename
+    output_thermal_filename = os.path.join(output_dir, get_aligned_thermal_name(thermal_filename))
+    output_rgb_filename = os.path.join(output_dir, rgb_filename)
+else:
+    # Fallback to hardcoded paths for manual testing
+    thermal_image_path = "input-images/DJI_20250530123037_0003_T.JPG"
+    rgb_image_path = "input-images/DJI_20250530123037_0003_Z.jpg"
+    output_rgb_filename = "output/DJI_20250530123037_0003_Z.jpg"
+    output_thermal_filename = "output/DJI_20250530123037_0003_AT.jpg"
 
 print("Starting image alignment with manual point selection...")
 src_pts_manual, dst_pts_manual, img_thermal_orig_main, img_rgb_orig_main = get_manual_points(thermal_image_path, rgb_image_path)

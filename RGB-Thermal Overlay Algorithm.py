@@ -5,6 +5,7 @@ import torch
 import os
 from pathlib import Path
 import sys
+import subprocess
 
 # Add SuperGlue repo path
 sys.path.append("./SuperGluePretrainedNetwork")
@@ -28,67 +29,94 @@ matching = Matching({
 
 print("----Models loaded.----")
 
-# Load image paths and you have to change these paths according to your input images and you have to put 1 pair i.e. 1 thermal and 1 RGB image from the input-images folder.
-thermal_path = "input-images/DJI_20250530121839_0006_T.JPG"
-rgb_path = "input-images/DJI_20250530121839_0006_Z.JPG"
+input_dir = "input-images"
+output_dir = "output"
+os.makedirs(output_dir, exist_ok=True)
 
-thermal = cv2.imread(thermal_path, cv2.IMREAD_COLOR)
-rgb = cv2.imread(rgb_path, cv2.IMREAD_COLOR)
+thermal_files = [f for f in os.listdir(input_dir) if f.endswith('_T.JPG')]
 
-if thermal is None or rgb is None:
-    raise FileNotFoundError("----Thermal or RGB image not found. Check file paths.----")
+failed_pairs = []
 
-target_height = 600
-scale_thermal = target_height / thermal.shape[0]
-scale_rgb = target_height / rgb.shape[0]
-thermal = cv2.resize(thermal, (int(thermal.shape[1]*scale_thermal), target_height))
-rgb = cv2.resize(rgb, (int(rgb.shape[1]*scale_rgb), target_height))
-gray_thermal = cv2.cvtColor(thermal, cv2.COLOR_BGR2GRAY)
-gray_rgb = cv2.cvtColor(rgb, cv2.COLOR_BGR2GRAY)
-tensor_thermal = frame2tensor(gray_thermal, device)
-tensor_rgb = frame2tensor(gray_rgb, device)
-with torch.no_grad():
-    prediction = matching({
-        'image0': tensor_thermal,
-        'image1': tensor_rgb
-    })
+for thermal_filename in thermal_files:
+    prefix = thermal_filename[:-6]  # Remove '_T.JPG'
+    rgb_filename = prefix + '_Z.JPG'
+    thermal_path = os.path.join(input_dir, thermal_filename)
+    rgb_path = os.path.join(input_dir, rgb_filename)
 
-kpts0 = prediction['keypoints0'][0].cpu().numpy()
-kpts1 = prediction['keypoints1'][0].cpu().numpy()
-matches = prediction['matches0'][0].cpu().numpy()
+    if not os.path.exists(rgb_path):
+        print(f"RGB image not found for {thermal_filename}, skipping.")
+        continue
 
-valid = matches > -1
-matched_kpts0 = kpts0[valid]
-matched_kpts1 = kpts1[matches[valid]]
+    thermal = cv2.imread(thermal_path, cv2.IMREAD_COLOR)
+    rgb = cv2.imread(rgb_path, cv2.IMREAD_COLOR)
+    if thermal is None or rgb is None:
+        print(f"Could not read images for {thermal_filename}, skipping.")
+        continue
 
-print(f"----Matched {len(matched_kpts0)} keypoints----")
-if len(matched_kpts0) >= 4:
-    H, mask = cv2.findHomography(matched_kpts0, matched_kpts1, cv2.RANSAC, 5.0)
+    target_height = 600
+    scale_thermal = target_height / thermal.shape[0]
+    scale_rgb = target_height / rgb.shape[0]
+    thermal_resized = cv2.resize(thermal, (int(thermal.shape[1]*scale_thermal), target_height))
+    rgb_resized = cv2.resize(rgb, (int(rgb.shape[1]*scale_rgb), target_height))
+    gray_thermal = cv2.cvtColor(thermal_resized, cv2.COLOR_BGR2GRAY)
+    gray_rgb = cv2.cvtColor(rgb_resized, cv2.COLOR_BGR2GRAY)
+    tensor_thermal = frame2tensor(gray_thermal, device)
+    tensor_rgb = frame2tensor(gray_rgb, device)
+    with torch.no_grad():
+        prediction = matching({
+            'image0': tensor_thermal,
+            'image1': tensor_rgb
+        })
 
-    aligned_thermal = cv2.warpPerspective(thermal, H, (rgb.shape[1], rgb.shape[0]))
-    os.makedirs("aligned_outputv2", exist_ok=True)
-    cv2.imwrite("aligned_outputv2/aligned_thermal06.jpg", aligned_thermal)
-    cv2.imwrite("aligned_outputv2/original_rgb06.jpg", rgb)
-    overlay = cv2.addWeighted(rgb, 0.5, aligned_thermal, 0.5, 0)
-    cv2.imwrite("/kaggle/working/aligned_output/blended_overlay.jpg", overlay)
+    kpts0 = prediction['keypoints0'][0].cpu().numpy()
+    kpts1 = prediction['keypoints1'][0].cpu().numpy()
+    matches = prediction['matches0'][0].cpu().numpy()
 
-    plt.figure(figsize=(20, 6))
-    plt.subplot(1, 3, 1)
-    plt.imshow(cv2.cvtColor(rgb, cv2.COLOR_BGR2RGB))
-    plt.title("Original RGB Image")
-    plt.axis("off")
-    plt.subplot(1, 3, 2)
-    plt.imshow(cv2.cvtColor(aligned_thermal, cv2.COLOR_BGR2RGB))
-    plt.title("Aligned Thermal Image")
-    plt.axis("off")
-    plt.subplot(1, 3, 3)
-    plt.imshow(cv2.cvtColor(overlay, cv2.COLOR_BGR2RGB))
-    plt.title("Blended Overlay")
-    plt.axis("off")
+    valid = matches > -1
+    matched_kpts0 = kpts0[valid]
+    matched_kpts1 = kpts1[matches[valid]]
 
-    plt.tight_layout()
-    plt.show()
+    print(f"----Matched {len(matched_kpts0)} keypoints for {thermal_filename}----")
+    if len(matched_kpts0) >= 4:
+        H, mask = cv2.findHomography(matched_kpts0, matched_kpts1, cv2.RANSAC, 5.0)
+        aligned_thermal = cv2.warpPerspective(thermal_resized, H, (rgb_resized.shape[1], rgb_resized.shape[0]))
 
-    print("---- Output saved to /kaggle/working/aligned_output/----")
+        def get_aligned_thermal_name(thermal_filename):
+            if thermal_filename.endswith('_T.JPG'):
+                return thermal_filename.replace('_T.JPG', '_AT.JPG')
+            return 'aligned_' + thermal_filename
+
+        aligned_thermal_name = get_aligned_thermal_name(thermal_filename)
+        cv2.imwrite(os.path.join(output_dir, aligned_thermal_name), aligned_thermal)
+        cv2.imwrite(os.path.join(output_dir, rgb_filename), rgb_resized)
+        overlay = cv2.addWeighted(rgb_resized, 0.5, aligned_thermal, 0.5, 0)
+        blended_overlay_name = f"blended_overlay_{os.path.splitext(rgb_filename)[0]}.jpg"
+        cv2.imwrite(os.path.join(output_dir, blended_overlay_name), overlay)
+        print(f"Output saved for {thermal_filename}.")
+    else:
+        print(f"Not enough matches found for homography for {thermal_filename}.")
+        failed_pairs.append((thermal_path, rgb_path))
+
+# After all automatic processing, handle failed pairs
+if failed_pairs:
+    print("\nThe following pairs could not be aligned automatically:")
+    for t, r in failed_pairs:
+        print(f"Thermal: {t} | RGB: {r}")
+    user_input = input("\nDo you want to manually align these pairs? (y/n): ").strip().lower()
+    if user_input == 'y':
+        for thermal_path, rgb_path in failed_pairs:
+            print(f"\nLaunching manual alignment for:\nThermal: {thermal_path}\nRGB: {rgb_path}")
+            try:
+                subprocess.run([
+                    sys.executable,
+                    "RGB-Thermal Overlay Algorithm__Manual.py",
+                    thermal_path,
+                    rgb_path,
+                    output_dir
+                ], check=True)
+            except Exception as e:
+                print(f"Manual script failed for {thermal_path}: {e}")
+    else:
+        print("Manual alignment skipped.")
 else:
-    print("---- Not enough matches found for homography.----")
+    print("\nAll pairs were aligned automatically!")
