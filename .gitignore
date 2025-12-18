@@ -42,10 +42,8 @@ env/
 Thumbs.db
 
 
-# SuperGlue cache
+# SuperGlue cache (keep the repo, ignore only cache)
 SuperGluePretrainedNetwork/__pycache__/
-SuperGluePretrainedNetwork/*.pth
-SuperGluePretrainedNetwork/
 
 # Logs
 *.log
@@ -53,9 +51,30 @@ SuperGluePretrainedNetwork/
 # Environment
 .env
 
-# Project data
+# Project data (input/output folders)
 input-images/
+output/
 output_aligned_images/
+sample-output/
+aligned_outputv2/
 
-# Ignore the SuperGluePretrainedNetwork repo (do not commit it)
-SuperGluePretrainedNetwork/
+# SuperGluePretrainedNetwork is INCLUDED in repo (not ignored)
+
+# Images (keep code only, not task data)
+*.JPG
+*.jpg
+*.jpeg
+*.png
+*.bmp
+*.tiff
+
+# Videos
+*.mp4
+*.avi
+*.mov
+
+# Model weights (large files)
+*.pth
+*.pt
+*.onnx
+*.h5
